@@ -42,9 +42,7 @@
       min-height: 100%;
       min-height: 100dvh;
     }
-    body {
-      overscroll-behavior: none;
-    }
+    body { overscroll-behavior: none; }
     button, input { font: inherit; }
 
     .app {
@@ -98,6 +96,7 @@
       gap: 8px;
       padding: 8px 8px calc(8px + var(--sab));
       min-height: 0;
+      overflow-y: auto;
     }
 
     .grid { display: grid; gap: 6px; }
@@ -174,6 +173,118 @@
       caret-color: var(--bar);
     }
     .tile input:focus { background: #F3F4F6; }
+
+    .sum-value {
+      display: none;
+      font-size: 1.22rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      padding: 2px 0 1px;
+      line-height: 1.2;
+    }
+    #units-hint { display: none; }
+
+    .orders-panel {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .order-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 6px 8px 7px;
+      min-width: 0;
+    }
+    .order-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .order-head .name {
+      font-size: 0.68rem;
+      font-weight: 750;
+      color: var(--label);
+      letter-spacing: 0.01em;
+    }
+    .order-x {
+      appearance: none;
+      flex: 0 0 auto;
+      width: 22px;
+      height: 22px;
+      border: 0;
+      border-radius: 50%;
+      background: #F3F4F6;
+      color: #6B7280;
+      font-size: 0.9rem;
+      font-weight: 700;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      cursor: pointer;
+    }
+    .order-x:active { background: #E5E7EB; color: var(--text); }
+    .order-fields {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .order-fields label {
+      display: block;
+      font-size: 0.6rem;
+      font-weight: 650;
+      color: var(--muted);
+      margin: 0 2px 3px;
+    }
+    .order-fields input {
+      width: 100%;
+      border: 0;
+      background: #F3F4F6;
+      color: var(--text);
+      font-size: 1.08rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      padding: 5px 4px;
+      border-radius: 8px;
+      outline: none;
+      caret-color: var(--bar);
+    }
+    .order-fields input:focus { background: #E5E7EB; }
+
+    .add-order {
+      appearance: none;
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      margin: 0;
+      border: 1px dashed #D1D5DB;
+      background: #fff;
+      color: var(--bar);
+      font-size: 0.78rem;
+      font-weight: 750;
+      letter-spacing: 0.01em;
+      border-radius: 10px;
+      padding: 7px 10px;
+      cursor: pointer;
+      line-height: 1.2;
+    }
+    .add-order:active { background: #E5E7EB; }
+
+    .app.multi #units-stepper { display: none; }
+    .app.multi #units-sum,
+    .app.multi #units-hint { display: block; }
+    .app.multi #units-hint { text-align: center; }
+    .app.multi #tile-standard { display: none; }
+    .app.multi #tile-downtime { grid-column: 1 / -1; }
+    .app.multi .orders-panel { display: flex; }
+    .app.multi .results { min-height: 140px; }
 
     .results {
       flex: 1 1 auto;
@@ -278,15 +389,16 @@
 
     @media (max-height: 700px) {
       .tile { padding: 5px 7px 6px; }
-      .tile input { font-size: 1.08rem; }
+      .tile input, .sum-value { font-size: 1.08rem; }
       .step { width: 28px; height: 28px; }
       .results { min-height: 140px; gap: 5px; }
       .kpi .pct { font-size: clamp(1.35rem, 7vw, 1.8rem); }
+      .add-order { padding: 6px 8px; }
     }
   </style>
 </head>
 <body>
-  <div class="app">
+  <div class="app" id="app">
     <header>
       <h1>OEE</h1>
       <div class="pills">
@@ -298,16 +410,18 @@
       <div class="grid">
         <div class="tile" id="tile-units">
           <label for="actualUnits">Piezas producidas</label>
-          <div class="stepper" data-field="actualUnits" data-step="10">
+          <div class="stepper" id="units-stepper" data-field="actualUnits" data-step="10">
             <button type="button" class="step" data-dir="-1" aria-label="Restar">−</button>
             <input id="actualUnits" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" aria-label="Piezas producidas">
             <button type="button" class="step" data-dir="1" aria-label="Sumar">+</button>
           </div>
+          <div class="sum-value" id="units-sum">0</div>
+          <div class="hint" id="units-hint">Suma de 2 órdenes</div>
         </div>
       </div>
 
-      <div class="grid cols-2">
-        <div class="tile">
+      <div class="grid cols-2" id="grid-shift">
+        <div class="tile" id="tile-downtime">
           <label for="downtimeMin">Tiempo muerto (min)</label>
           <div class="stepper" data-field="downtimeMin" data-step="5">
             <button type="button" class="step" data-dir="-1" aria-label="Restar">−</button>
@@ -316,7 +430,7 @@
           </div>
           <div class="hint" id="downtime-hint">−60 comida = 261 min</div>
         </div>
-        <div class="tile">
+        <div class="tile" id="tile-standard">
           <label for="standardPerHour">Estándar (pzas/hr)</label>
           <div class="stepper" data-field="standardPerHour" data-step="5">
             <button type="button" class="step" data-dir="-1" aria-label="Restar">−</button>
@@ -324,6 +438,13 @@
             <button type="button" class="step" data-dir="1" aria-label="Sumar">+</button>
           </div>
         </div>
+      </div>
+
+      <div class="orders-panel" id="orders-panel" hidden></div>
+
+      <button type="button" class="add-order" id="btn-add-order">+ Agregar orden</button>
+
+      <div class="grid cols-2" id="grid-quality">
         <div class="tile">
           <label for="rework">Retrabajo</label>
           <div class="stepper" data-field="rework" data-step="1">
@@ -382,7 +503,9 @@
             <strong id="row-net">261 min</strong>
           </div>
           <div class="row"><span>Tiempo corriendo</span><strong id="row-run">459 min (7.65 h)</strong></div>
-          <div class="row"><span>Meta en tiempo corriendo</span><strong id="row-meta">1,301 pzas</strong></div>
+          <div class="row" id="row-meta-wrap"><span>Meta en tiempo corriendo</span><strong id="row-meta">1,301 pzas</strong></div>
+          <div id="orders-breakdown" hidden></div>
+          <div class="row" id="row-ideal-wrap" hidden><span>Horas ideales</span><strong id="row-ideal"></strong></div>
           <div class="row"><span>Piezas buenas</span><strong id="row-good">1,300</strong></div>
         </div>
       </details>
@@ -393,18 +516,18 @@
       const SHIFT_MIN = 720;
       const LUNCH_MIN = 60;
       const STORAGE_KEY = "calculadora-oee-v1";
+      const MAX_ORDERS = 12;
 
-      const EXAMPLE = {
-        actualUnits: 1300,
+      const state = {
+        orders: [{ pieces: 1300, standard: 170 }],
         downtimeMin: 321,
-        standardPerHour: 170,
         rework: 0,
         scrap: 0,
         extraLost: 0
       };
 
-      const state = { ...EXAMPLE };
-
+      const appEl = document.getElementById("app");
+      const ordersPanel = document.getElementById("orders-panel");
       const fields = {
         actualUnits: document.getElementById("actualUnits"),
         downtimeMin: document.getElementById("downtimeMin"),
@@ -413,6 +536,8 @@
         scrap: document.getElementById("scrap"),
         totalLost: document.getElementById("totalLost")
       };
+
+      let lastOrderCount = -1;
 
       function parseNum(raw) {
         if (raw == null) return 0;
@@ -428,6 +553,20 @@
         return clamp0(state.rework) + clamp0(state.scrap) + clamp0(state.extraLost);
       }
 
+      function totalActualUnits() {
+        return state.orders.reduce((s, o) => s + clamp0(o.pieces), 0);
+      }
+
+      function totalIdealHours() {
+        return state.orders.reduce((s, o) => {
+          const pieces = clamp0(o.pieces);
+          const standard = clamp0(o.standard);
+          return s + (standard > 0 ? pieces / standard : 0);
+        }, 0);
+      }
+
+      function isMulti() { return state.orders.length > 1; }
+
       function formatInt(n) {
         return Math.round(n).toLocaleString("en-US");
       }
@@ -436,6 +575,10 @@
         const h = min / 60;
         const rounded = Math.round((h + Number.EPSILON) * 100) / 100;
         return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
+      }
+
+      function formatHours2(hours) {
+        return (Math.round((hours + 1e-8) * 100) / 100).toFixed(2);
       }
 
       function roundPct(ratio, decimals) {
@@ -450,20 +593,21 @@
       }
 
       function compute() {
-        const actualUnits = clamp0(state.actualUnits);
         const downtimeMin = clamp0(state.downtimeMin);
-        const standardPerHour = clamp0(state.standardPerHour);
         const rework = clamp0(state.rework);
         const scrap = clamp0(state.scrap);
         const extraLost = clamp0(state.extraLost);
+        const actualUnits = totalActualUnits();
+        const idealHours = totalIdealHours();
 
         const netDowntimeMin = Math.max(0, downtimeMin - LUNCH_MIN);
         const effectiveDowntime = Math.min(netDowntimeMin, SHIFT_MIN);
         const runTimeMin = Math.max(0, SHIFT_MIN - effectiveDowntime);
         const runTimeHours = runTimeMin / 60;
         const availability = runTimeMin / SHIFT_MIN;
-        const expectedUnits = standardPerHour * runTimeHours;
-        const efficiency = expectedUnits > 0 ? actualUnits / expectedUnits : 0;
+        const standard0 = clamp0(state.orders[0] && state.orders[0].standard);
+        const expectedUnits = standard0 * runTimeHours;
+        const efficiency = runTimeHours > 0 ? idealHours / runTimeHours : 0;
         const totalLost = rework + scrap + extraLost;
         const goodUnits = Math.max(0, actualUnits - totalLost);
         const quality = actualUnits > 0 ? goodUnits / actualUnits : 0;
@@ -471,32 +615,114 @@
 
         return {
           actualUnits, downtimeMin, netDowntimeMin, runTimeMin, runTimeHours,
-          availability, expectedUnits, efficiency, totalLost, goodUnits, quality, oee
+          availability, expectedUnits, idealHours, efficiency, totalLost, goodUnits, quality, oee
         };
       }
 
       function renderInputs() {
-        fields.actualUnits.value = String(state.actualUnits);
-        fields.downtimeMin.value = String(state.downtimeMin);
-        fields.standardPerHour.value = String(state.standardPerHour);
-        fields.rework.value = String(state.rework);
-        fields.scrap.value = String(state.scrap);
-        fields.totalLost.value = String(totalLostValue());
+        if (document.activeElement !== fields.actualUnits) {
+          fields.actualUnits.value = String(clamp0(state.orders[0].pieces));
+        }
+        if (document.activeElement !== fields.standardPerHour) {
+          fields.standardPerHour.value = String(clamp0(state.orders[0].standard));
+        }
+        if (document.activeElement !== fields.downtimeMin) {
+          fields.downtimeMin.value = String(state.downtimeMin);
+        }
+        if (document.activeElement !== fields.rework) {
+          fields.rework.value = String(state.rework);
+        }
+        if (document.activeElement !== fields.scrap) {
+          fields.scrap.value = String(state.scrap);
+        }
+        if (document.activeElement !== fields.totalLost) {
+          fields.totalLost.value = String(totalLostValue());
+        }
+      }
+
+      function bindSelect(el) {
+        const selectAll = () => { try { el.select(); } catch (e) {} };
+        el.addEventListener("focus", () => setTimeout(selectAll, 0));
+        el.addEventListener("pointerup", (ev) => {
+          if (document.activeElement === el) {
+            ev.preventDefault();
+            selectAll();
+          }
+        });
+        el.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter") {
+            ev.preventDefault();
+            el.blur();
+          }
+        });
+      }
+
+      function rebuildOrders() {
+        const multi = isMulti();
+        ordersPanel.hidden = !multi;
+        ordersPanel.innerHTML = "";
+        lastOrderCount = state.orders.length;
+        if (!multi) return;
+
+        state.orders.forEach((order, idx) => {
+          const card = document.createElement("div");
+          card.className = "order-card";
+          card.innerHTML =
+            '<div class="order-head">' +
+              '<div class="name">Orden ' + (idx + 1) + "</div>" +
+              '<button type="button" class="order-x" data-remove="' + idx + '" aria-label="Quitar orden ' + (idx + 1) + '">×</button>' +
+            "</div>" +
+            '<div class="order-fields">' +
+              "<div>" +
+                '<label for="order-p-' + idx + '">Piezas</label>' +
+                '<input id="order-p-' + idx + '" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" data-idx="' + idx + '" data-key="pieces" aria-label="Piezas orden ' + (idx + 1) + '">' +
+              "</div>" +
+              "<div>" +
+                '<label for="order-s-' + idx + '">Estándar (pzas/hr)</label>' +
+                '<input id="order-s-' + idx + '" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" data-idx="' + idx + '" data-key="standard" aria-label="Estándar orden ' + (idx + 1) + '">' +
+              "</div>" +
+            "</div>";
+          const p = card.querySelector('[data-key="pieces"]');
+          const s = card.querySelector('[data-key="standard"]');
+          p.value = String(clamp0(order.pieces));
+          s.value = String(clamp0(order.standard));
+          bindSelect(p);
+          bindSelect(s);
+          ordersPanel.appendChild(card);
+        });
+      }
+
+      function syncOrdersDom(force) {
+        if (force || state.orders.length !== lastOrderCount) {
+          rebuildOrders();
+        }
       }
 
       function render() {
+        const multi = isMulti();
+        appEl.classList.toggle("multi", multi);
+        syncOrdersDom();
+
         const m = compute();
-        const hint = document.getElementById("downtime-hint");
-        hint.textContent = "−60 comida = " + m.netDowntimeMin + " min";
+        document.getElementById("downtime-hint").textContent =
+          "−60 comida = " + m.netDowntimeMin + " min";
+
+        document.getElementById("units-sum").textContent = formatInt(m.actualUnits);
+        document.getElementById("units-hint").textContent =
+          "Suma de " + state.orders.length + " órdenes";
 
         document.getElementById("out-a").textContent = formatPct(m.availability, 1);
-        document.getElementById("sub-a").textContent = m.runTimeMin + " min · " + hoursLabel(m.runTimeMin) + " h";
+        document.getElementById("sub-a").textContent =
+          m.runTimeMin + " min · " + hoursLabel(m.runTimeMin) + " h";
 
         document.getElementById("out-e").textContent = formatPct(m.efficiency, 1);
-        document.getElementById("sub-e").textContent = "Meta: " + formatInt(m.expectedUnits) + " pzas";
+        document.getElementById("sub-e").textContent = multi
+          ? ("Ideal: " + formatHours2(m.idealHours) + " h / " + formatHours2(m.runTimeHours) + " h")
+          : ("Meta: " + formatInt(m.expectedUnits) + " pzas");
 
         document.getElementById("out-c").textContent = formatPct(m.quality, 2);
-        document.getElementById("sub-c").textContent = formatInt(m.goodUnits) + " / " + formatInt(m.actualUnits);
+        document.getElementById("sub-c").textContent =
+          formatInt(m.goodUnits) + " / " + formatInt(m.actualUnits);
 
         document.getElementById("out-o").textContent = formatPct(m.oee, 1);
         document.getElementById("sub-o").textContent = "D × E × C";
@@ -509,14 +735,39 @@
           m.runTimeMin + " min (" + hoursLabel(m.runTimeMin) + " h)";
         document.getElementById("row-meta").textContent = formatInt(m.expectedUnits) + " pzas";
         document.getElementById("row-good").textContent = formatInt(m.goodUnits);
+
+        const metaWrap = document.getElementById("row-meta-wrap");
+        const breakdown = document.getElementById("orders-breakdown");
+        const idealWrap = document.getElementById("row-ideal-wrap");
+        metaWrap.hidden = multi;
+        breakdown.hidden = !multi;
+        idealWrap.hidden = !multi;
+        if (multi) {
+          breakdown.innerHTML = state.orders.map((order, idx) => {
+            const pieces = clamp0(order.pieces);
+            const standard = clamp0(order.standard);
+            const hours = standard > 0 ? pieces / standard : 0;
+            return '<div class="row"><span>Orden ' + (idx + 1) + "</span><strong>" +
+              formatInt(pieces) + " pzas @ " + formatInt(standard) + "/hr = " +
+              formatHours2(hours) + " h</strong></div>";
+          }).join("");
+          document.getElementById("row-ideal").textContent =
+            formatHours2(m.idealHours) + " h / " + formatHours2(m.runTimeHours) + " h";
+        } else {
+          breakdown.innerHTML = "";
+        }
       }
 
       function persist() {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify({
-            actualUnits: state.actualUnits,
+            orders: state.orders.map((o) => ({
+              pieces: clamp0(o.pieces),
+              standard: clamp0(o.standard)
+            })),
+            actualUnits: totalActualUnits(),
+            standardPerHour: clamp0(state.orders[0] && state.orders[0].standard),
             downtimeMin: state.downtimeMin,
-            standardPerHour: state.standardPerHour,
             rework: state.rework,
             scrap: state.scrap,
             extraLost: state.extraLost
@@ -529,7 +780,19 @@
           const raw = localStorage.getItem(STORAGE_KEY);
           if (!raw) return;
           const data = JSON.parse(raw);
-          for (const key of ["actualUnits", "downtimeMin", "standardPerHour", "rework", "scrap", "extraLost"]) {
+          if (Array.isArray(data.orders) && data.orders.length) {
+            state.orders = data.orders.slice(0, MAX_ORDERS).map((o) => ({
+              pieces: clamp0(Number(o && o.pieces) || 0),
+              standard: clamp0(Number(o && o.standard) || 0)
+            }));
+            if (!state.orders.length) state.orders = [{ pieces: 0, standard: 0 }];
+          } else {
+            state.orders = [{
+              pieces: clamp0(Number(data.actualUnits) || 0),
+              standard: clamp0(Number(data.standardPerHour) || 0)
+            }];
+          }
+          for (const key of ["downtimeMin", "rework", "scrap", "extraLost"]) {
             if (data[key] != null && Number.isFinite(Number(data[key]))) {
               state[key] = clamp0(Number(data[key]));
             }
@@ -542,11 +805,17 @@
         if (name === "totalLost") {
           const base = clamp0(state.rework) + clamp0(state.scrap);
           state.extraLost = Math.max(0, n - base);
+        } else if (name === "actualUnits") {
+          state.orders[0].pieces = n;
+        } else if (name === "standardPerHour") {
+          state.orders[0].standard = n;
         } else {
           state[name] = n;
         }
         if (!opts || !opts.keepDraft) {
           if (name === "totalLost") fields.totalLost.value = String(totalLostValue());
+          else if (name === "actualUnits") fields.actualUnits.value = String(state.orders[0].pieces);
+          else if (name === "standardPerHour") fields.standardPerHour.value = String(state.orders[0].standard);
           else fields[name].value = String(state[name]);
           if (name === "rework" || name === "scrap") {
             fields.totalLost.value = String(totalLostValue());
@@ -556,36 +825,37 @@
         render();
       }
 
+      function commitOrder(idx, key, value, opts) {
+        if (!state.orders[idx]) return;
+        state.orders[idx][key] = clamp0(parseNum(value));
+        if (!opts || !opts.keepDraft) {
+          const el = ordersPanel.querySelector('input[data-idx="' + idx + '"][data-key="' + key + '"]');
+          if (el) el.value = String(state.orders[idx][key]);
+        }
+        persist();
+        render();
+      }
+
       function bindInput(name, el) {
-        const selectAll = () => {
-          try { el.select(); } catch (e) {}
-        };
-        el.addEventListener("focus", () => setTimeout(selectAll, 0));
-        el.addEventListener("pointerup", (ev) => {
-          if (document.activeElement === el) {
-            ev.preventDefault();
-            selectAll();
-          }
-        });
-        el.addEventListener("input", () => {
-          commitField(name, el.value, { keepDraft: true });
-        });
+        bindSelect(el);
+        el.addEventListener("input", () => commitField(name, el.value, { keepDraft: true }));
         el.addEventListener("change", () => commitField(name, el.value));
         el.addEventListener("blur", () => commitField(name, el.value));
-        el.addEventListener("keydown", (ev) => {
-          if (ev.key === "Enter") {
-            ev.preventDefault();
-            el.blur();
-          }
-        });
       }
 
       Object.keys(fields).forEach((name) => bindInput(name, fields[name]));
 
       function bump(name, step, dir) {
         if (name === "totalLost") {
-          const next = clamp0(totalLostValue() + dir * step);
-          commitField("totalLost", next);
+          commitField("totalLost", clamp0(totalLostValue() + dir * step));
+          return;
+        }
+        if (name === "actualUnits") {
+          commitField(name, clamp0(state.orders[0].pieces) + dir * step);
+          return;
+        }
+        if (name === "standardPerHour") {
+          commitField(name, clamp0(state.orders[0].standard) + dir * step);
           return;
         }
         const current = clamp0(state[name] || 0);
@@ -619,20 +889,63 @@
         });
       });
 
+      ordersPanel.addEventListener("input", (ev) => {
+        const el = ev.target.closest("input[data-idx]");
+        if (!el) return;
+        commitOrder(Number(el.dataset.idx), el.dataset.key, el.value, { keepDraft: true });
+      });
+      ordersPanel.addEventListener("change", (ev) => {
+        const el = ev.target.closest("input[data-idx]");
+        if (!el) return;
+        commitOrder(Number(el.dataset.idx), el.dataset.key, el.value);
+      });
+      ordersPanel.addEventListener("blur", (ev) => {
+        const el = ev.target.closest && ev.target.closest("input[data-idx]");
+        if (!el) return;
+        commitOrder(Number(el.dataset.idx), el.dataset.key, el.value);
+      }, true);
+      ordersPanel.addEventListener("click", (ev) => {
+        const btn = ev.target.closest("[data-remove]");
+        if (!btn) return;
+        const idx = Number(btn.getAttribute("data-remove"));
+        if (!Number.isFinite(idx) || state.orders.length <= 1) return;
+        state.orders.splice(idx, 1);
+        lastOrderCount = -1;
+        renderInputs();
+        persist();
+        render();
+      });
+
+      document.getElementById("btn-add-order").addEventListener("click", () => {
+        if (state.orders.length >= MAX_ORDERS) return;
+        state.orders.push({ pieces: 0, standard: 0 });
+        lastOrderCount = -1;
+        renderInputs();
+        persist();
+        render();
+        const newest = ordersPanel.querySelector('input[data-key="pieces"][data-idx="' + (state.orders.length - 1) + '"]');
+        if (newest) newest.focus();
+      });
+
       document.getElementById("btn-ejemplo").addEventListener("click", () => {
-        Object.assign(state, EXAMPLE);
+        state.orders = [{ pieces: 1300, standard: 170 }];
+        state.downtimeMin = 321;
+        state.rework = 0;
+        state.scrap = 0;
+        state.extraLost = 0;
+        lastOrderCount = -1;
         renderInputs();
         persist();
         render();
       });
 
       document.getElementById("btn-limpiar").addEventListener("click", () => {
-        state.actualUnits = 0;
+        state.orders = [{ pieces: 0, standard: 0 }];
         state.downtimeMin = 0;
-        state.standardPerHour = 0;
         state.rework = 0;
         state.scrap = 0;
         state.extraLost = 0;
+        lastOrderCount = -1;
         renderInputs();
         persist();
         render();
