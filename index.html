@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#22262B">
+  <meta name="description" content="Calculadora de OEE para piso: Disponibilidad, Eficiencia, Calidad y OEE.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="OEE">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Calculadora OEE</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <style>
+    :root {
+      --bar: #22262B;
+      --page: #F3F4F6;
+      --card: #FFFFFF;
+      --line: #D1D5DB;
+      --text: #111827;
+      --muted: #6B7280;
+      --label: #374151;
+      --green: #53B71A;
+      --red: #DE3A2B;
+      --blue: #1F74C9;
+      --amber: #E8A618;
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+      --sal: env(safe-area-inset-left, 0px);
+      --sar: env(safe-area-inset-right, 0px);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bar);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+      min-height: 100%;
+      min-height: 100dvh;
+    }
+    body {
+      overscroll-behavior: none;
+    }
+    button, input { font: inherit; }
+
+    .app {
+      min-height: 100dvh;
+      min-height: 100svh;
+      background: var(--page);
+      display: flex;
+      flex-direction: column;
+      padding-left: var(--sal);
+      padding-right: var(--sar);
+    }
+
+    header {
+      flex: 0 0 auto;
+      background: var(--bar);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: calc(var(--sat) + 8px) 14px 10px;
+      min-height: calc(var(--sat) + 48px);
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      line-height: 1;
+    }
+    .pills { display: flex; gap: 6px; flex-shrink: 0; }
+    .pill {
+      appearance: none;
+      border: 0;
+      background: rgba(255,255,255,0.14);
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 650;
+      letter-spacing: 0.01em;
+      padding: 6px 11px;
+      border-radius: 999px;
+      line-height: 1.2;
+      cursor: pointer;
+    }
+    .pill:active { background: rgba(255,255,255,0.28); }
+
+    main {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px 8px calc(8px + var(--sab));
+      min-height: 0;
+    }
+
+    .grid { display: grid; gap: 6px; }
+    .grid.cols-2 { grid-template-columns: 1fr 1fr; }
+    .span-2 { grid-column: 1 / -1; }
+
+    .tile {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 7px 8px 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+    }
+    .tile label {
+      display: block;
+      font-size: 0.68rem;
+      font-weight: 650;
+      color: var(--label);
+      letter-spacing: 0.01em;
+      line-height: 1.2;
+      margin: 0 2px 5px;
+    }
+    .hint {
+      margin: 4px 2px 0;
+      font-size: 0.62rem;
+      font-weight: 600;
+      color: var(--muted);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .step {
+      flex: 0 0 auto;
+      width: 32px;
+      height: 32px;
+      border: 0;
+      border-radius: 50%;
+      background: var(--bar);
+      color: #fff;
+      font-size: 1.15rem;
+      font-weight: 600;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      cursor: pointer;
+      user-select: none;
+    }
+    .step:active { transform: scale(0.94); opacity: 0.9; }
+    .tile input {
+      flex: 1 1 auto;
+      width: 100%;
+      min-width: 0;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      font-size: 1.22rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      padding: 2px 0;
+      outline: none;
+      border-radius: 6px;
+      caret-color: var(--bar);
+    }
+    .tile input:focus { background: #F3F4F6; }
+
+    .results {
+      flex: 1 1 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 6px;
+      min-height: 168px;
+    }
+    .kpi {
+      border-radius: 12px;
+      color: #fff;
+      padding: 8px 10px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.18);
+    }
+    .kpi.d { background: var(--green); }
+    .kpi.e { background: var(--red); }
+    .kpi.c { background: var(--blue); }
+    .kpi.o { background: var(--amber); }
+    .kpi .name {
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      opacity: 0.92;
+      line-height: 1.15;
+    }
+    .kpi .pct {
+      font-size: clamp(1.55rem, 8.4vw, 2.15rem);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+      margin: 2px 0 3px;
+      text-shadow: 0 1px 0 rgba(0,0,0,0.08);
+    }
+    .kpi .sub {
+      font-size: 0.66rem;
+      font-weight: 650;
+      opacity: 0.92;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    details.break {
+      flex: 0 0 auto;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 0 12px;
+    }
+    details.break summary {
+      list-style: none;
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--label);
+      padding: 9px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    details.break summary::-webkit-details-marker { display: none; }
+    details.break summary::after {
+      content: "▾";
+      font-size: 0.75rem;
+      color: var(--muted);
+      transform: rotate(-90deg);
+      transition: transform 0.15s ease;
+    }
+    details.break[open] summary::after { transform: rotate(0deg); }
+    .rows { padding: 0 0 10px; }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      font-size: 0.78rem;
+      padding: 5px 0;
+      border-top: 1px solid #E5E7EB;
+    }
+    .row span { color: var(--muted); font-weight: 550; }
+    .row strong {
+      color: var(--text);
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+    .row .note {
+      display: block;
+      font-size: 0.68rem;
+      font-weight: 550;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    @media (max-height: 700px) {
+      .tile { padding: 5px 7px 6px; }
+      .tile input { font-size: 1.08rem; }
+      .step { width: 28px; height: 28px; }
+      .results { min-height: 140px; gap: 5px; }
+      .kpi .pct { font-size: clamp(1.35rem, 7vw, 1.8rem); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>OEE</h1>
+      <div class="pills">
+        <button type="button" class="pill" id="btn-ejemplo">Ejemplo</button>
+        <button type="button" class="pill" id="btn-limpiar">Limpiar</button>
+      </div>
+    </header>
+    <main>
+      <div class="grid">
+        <div class="tile" id="tile-units">
+          <label for="actualUnits">Piezas producidas</label>
+          <div class="stepper" data-field="actualUnits" data-step="10">
+            <button type="button" class="step" data-dir="-1" aria-label="Restar">−</button>
+            <input id="actualUnits" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" aria-label="Piezas producidas">
+            <button type="button" class="step" data-dir="1" aria-label="Sumar">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid cols-2">
+        <div class="tile">
+          <label for="downtimeMin">Tiempo muerto (min)</label>
+          <div class="stepper" data-field="downtimeMin" data-step="5">
+            <button type="button" class="step" data-dir="-1" aria-label="Restar">−</button>
+            <input id="downtimeMin" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" aria-label="Tiempo muerto en minutos">
+            <button type="button" class="step" data-dir="1" aria-label="Sumar">+</button>
+          </div>
+          <div class="hint" id="downtime-hint">−60 comida = 261 min</div>
+        </div>
+        <div class="tile">
+          <label for="standardPerHour">Estándar (pzas/hr)</label>
+          <div class="stepper" data-field="standardPerHour" data-step="5">
+            <button type="button" class="step" data-dir="-1" aria-label="Restar">−</button>
+            <input id="standardPerHour" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" aria-label="Estándar piezas por hora">
+            <button type="button" class="step" data-dir="1" aria-label="Sumar">+</button>
+          </div>
+        </div>
+        <div class="tile">
+          <label for="rework">Retrabajo</label>
+          <div class="stepper" data-field="rework" data-step="1">
+            <button type="button" class="step" data-dir="-1" aria-label="Restar">−</button>
+            <input id="rework" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" aria-label="Retrabajo">
+            <button type="button" class="step" data-dir="1" aria-label="Sumar">+</button>
+          </div>
+        </div>
+        <div class="tile">
+          <label for="scrap">Scrap</label>
+          <div class="stepper" data-field="scrap" data-step="1">
+            <button type="button" class="step" data-dir="-1" aria-label="Restar">−</button>
+            <input id="scrap" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" aria-label="Scrap">
+            <button type="button" class="step" data-dir="1" aria-label="Sumar">+</button>
+          </div>
+        </div>
+        <div class="tile span-2">
+          <label for="totalLost">Total perdidas</label>
+          <div class="stepper" data-field="totalLost" data-step="1">
+            <button type="button" class="step" data-dir="-1" aria-label="Restar">−</button>
+            <input id="totalLost" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" aria-label="Total perdidas">
+            <button type="button" class="step" data-dir="1" aria-label="Sumar">+</button>
+          </div>
+        </div>
+      </div>
+
+      <section class="results" aria-live="polite">
+        <article class="kpi d">
+          <div class="name">Disponibilidad</div>
+          <div class="pct" id="out-a">63.8%</div>
+          <div class="sub" id="sub-a">459 min · 7.65 h</div>
+        </article>
+        <article class="kpi e">
+          <div class="name">Eficiencia</div>
+          <div class="pct" id="out-e">100.0%</div>
+          <div class="sub" id="sub-e">Meta: 1,301 pzas</div>
+        </article>
+        <article class="kpi c">
+          <div class="name">Calidad</div>
+          <div class="pct" id="out-c">100.00%</div>
+          <div class="sub" id="sub-c">1,300 / 1,300</div>
+        </article>
+        <article class="kpi o">
+          <div class="name">OEE</div>
+          <div class="pct" id="out-o">63.8%</div>
+          <div class="sub" id="sub-o">D × E × C</div>
+        </article>
+      </section>
+
+      <details class="break">
+        <summary>Ver desglose</summary>
+        <div class="rows">
+          <div class="row"><span>Turno</span><strong id="row-shift">12 h (720 min)</strong></div>
+          <div class="row">
+            <span>Tiempo muerto neto<strong class="note" id="row-lunch">(ingresado − 60 min comida)</strong></span>
+            <strong id="row-net">261 min</strong>
+          </div>
+          <div class="row"><span>Tiempo corriendo</span><strong id="row-run">459 min (7.65 h)</strong></div>
+          <div class="row"><span>Meta en tiempo corriendo</span><strong id="row-meta">1,301 pzas</strong></div>
+          <div class="row"><span>Piezas buenas</span><strong id="row-good">1,300</strong></div>
+        </div>
+      </details>
+    </main>
+  </div>
+  <script>
+    (function () {
+      const SHIFT_MIN = 720;
+      const LUNCH_MIN = 60;
+      const STORAGE_KEY = "calculadora-oee-v1";
+
+      const EXAMPLE = {
+        actualUnits: 1300,
+        downtimeMin: 321,
+        standardPerHour: 170,
+        rework: 0,
+        scrap: 0,
+        extraLost: 0
+      };
+
+      const state = { ...EXAMPLE };
+
+      const fields = {
+        actualUnits: document.getElementById("actualUnits"),
+        downtimeMin: document.getElementById("downtimeMin"),
+        standardPerHour: document.getElementById("standardPerHour"),
+        rework: document.getElementById("rework"),
+        scrap: document.getElementById("scrap"),
+        totalLost: document.getElementById("totalLost")
+      };
+
+      function parseNum(raw) {
+        if (raw == null) return 0;
+        const t = String(raw).trim().replace(/,/g, "");
+        if (t === "" || t === "." || t === "-") return 0;
+        const n = Number(t);
+        return Number.isFinite(n) ? n : 0;
+      }
+
+      function clamp0(n) { return n < 0 ? 0 : n; }
+
+      function totalLostValue() {
+        return clamp0(state.rework) + clamp0(state.scrap) + clamp0(state.extraLost);
+      }
+
+      function formatInt(n) {
+        return Math.round(n).toLocaleString("en-US");
+      }
+
+      function hoursLabel(min) {
+        const h = min / 60;
+        const rounded = Math.round((h + Number.EPSILON) * 100) / 100;
+        return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
+      }
+
+      function roundPct(ratio, decimals) {
+        const factor = 10 ** decimals;
+        // Number.EPSILON is too small here: 459/720 * 100 is 63.74999999999999 in IEEE,
+        // so we add 1e-8 to recover the intended half-up (63.8%).
+        return Math.round((ratio * 100 + 1e-8) * factor) / factor;
+      }
+
+      function formatPct(ratio, decimals) {
+        return roundPct(ratio, decimals).toFixed(decimals) + "%";
+      }
+
+      function compute() {
+        const actualUnits = clamp0(state.actualUnits);
+        const downtimeMin = clamp0(state.downtimeMin);
+        const standardPerHour = clamp0(state.standardPerHour);
+        const rework = clamp0(state.rework);
+        const scrap = clamp0(state.scrap);
+        const extraLost = clamp0(state.extraLost);
+
+        const netDowntimeMin = Math.max(0, downtimeMin - LUNCH_MIN);
+        const effectiveDowntime = Math.min(netDowntimeMin, SHIFT_MIN);
+        const runTimeMin = Math.max(0, SHIFT_MIN - effectiveDowntime);
+        const runTimeHours = runTimeMin / 60;
+        const availability = runTimeMin / SHIFT_MIN;
+        const expectedUnits = standardPerHour * runTimeHours;
+        const efficiency = expectedUnits > 0 ? actualUnits / expectedUnits : 0;
+        const totalLost = rework + scrap + extraLost;
+        const goodUnits = Math.max(0, actualUnits - totalLost);
+        const quality = actualUnits > 0 ? goodUnits / actualUnits : 0;
+        const oee = availability * efficiency * quality;
+
+        return {
+          actualUnits, downtimeMin, netDowntimeMin, runTimeMin, runTimeHours,
+          availability, expectedUnits, efficiency, totalLost, goodUnits, quality, oee
+        };
+      }
+
+      function renderInputs() {
+        fields.actualUnits.value = String(state.actualUnits);
+        fields.downtimeMin.value = String(state.downtimeMin);
+        fields.standardPerHour.value = String(state.standardPerHour);
+        fields.rework.value = String(state.rework);
+        fields.scrap.value = String(state.scrap);
+        fields.totalLost.value = String(totalLostValue());
+      }
+
+      function render() {
+        const m = compute();
+        const hint = document.getElementById("downtime-hint");
+        hint.textContent = "−60 comida = " + m.netDowntimeMin + " min";
+
+        document.getElementById("out-a").textContent = formatPct(m.availability, 1);
+        document.getElementById("sub-a").textContent = m.runTimeMin + " min · " + hoursLabel(m.runTimeMin) + " h";
+
+        document.getElementById("out-e").textContent = formatPct(m.efficiency, 1);
+        document.getElementById("sub-e").textContent = "Meta: " + formatInt(m.expectedUnits) + " pzas";
+
+        document.getElementById("out-c").textContent = formatPct(m.quality, 2);
+        document.getElementById("sub-c").textContent = formatInt(m.goodUnits) + " / " + formatInt(m.actualUnits);
+
+        document.getElementById("out-o").textContent = formatPct(m.oee, 1);
+        document.getElementById("sub-o").textContent = "D × E × C";
+
+        document.getElementById("row-shift").textContent = "12 h (720 min)";
+        document.getElementById("row-net").textContent = m.netDowntimeMin + " min";
+        document.getElementById("row-lunch").textContent =
+          "(" + m.downtimeMin + " − 60 min comida)";
+        document.getElementById("row-run").textContent =
+          m.runTimeMin + " min (" + hoursLabel(m.runTimeMin) + " h)";
+        document.getElementById("row-meta").textContent = formatInt(m.expectedUnits) + " pzas";
+        document.getElementById("row-good").textContent = formatInt(m.goodUnits);
+      }
+
+      function persist() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            actualUnits: state.actualUnits,
+            downtimeMin: state.downtimeMin,
+            standardPerHour: state.standardPerHour,
+            rework: state.rework,
+            scrap: state.scrap,
+            extraLost: state.extraLost
+          }));
+        } catch (e) {}
+      }
+
+      function load() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const data = JSON.parse(raw);
+          for (const key of ["actualUnits", "downtimeMin", "standardPerHour", "rework", "scrap", "extraLost"]) {
+            if (data[key] != null && Number.isFinite(Number(data[key]))) {
+              state[key] = clamp0(Number(data[key]));
+            }
+          }
+        } catch (e) {}
+      }
+
+      function commitField(name, value, opts) {
+        const n = clamp0(parseNum(value));
+        if (name === "totalLost") {
+          const base = clamp0(state.rework) + clamp0(state.scrap);
+          state.extraLost = Math.max(0, n - base);
+        } else {
+          state[name] = n;
+        }
+        if (!opts || !opts.keepDraft) {
+          if (name === "totalLost") fields.totalLost.value = String(totalLostValue());
+          else fields[name].value = String(state[name]);
+          if (name === "rework" || name === "scrap") {
+            fields.totalLost.value = String(totalLostValue());
+          }
+        }
+        persist();
+        render();
+      }
+
+      function bindInput(name, el) {
+        const selectAll = () => {
+          try { el.select(); } catch (e) {}
+        };
+        el.addEventListener("focus", () => setTimeout(selectAll, 0));
+        el.addEventListener("pointerup", (ev) => {
+          if (document.activeElement === el) {
+            ev.preventDefault();
+            selectAll();
+          }
+        });
+        el.addEventListener("input", () => {
+          commitField(name, el.value, { keepDraft: true });
+        });
+        el.addEventListener("change", () => commitField(name, el.value));
+        el.addEventListener("blur", () => commitField(name, el.value));
+        el.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter") {
+            ev.preventDefault();
+            el.blur();
+          }
+        });
+      }
+
+      Object.keys(fields).forEach((name) => bindInput(name, fields[name]));
+
+      function bump(name, step, dir) {
+        if (name === "totalLost") {
+          const next = clamp0(totalLostValue() + dir * step);
+          commitField("totalLost", next);
+          return;
+        }
+        const current = clamp0(state[name] || 0);
+        const next = clamp0(Math.round((current + dir * step) * 1000) / 1000);
+        commitField(name, next);
+      }
+
+      document.querySelectorAll(".stepper").forEach((wrap) => {
+        const name = wrap.getAttribute("data-field");
+        const step = Number(wrap.getAttribute("data-step") || "1");
+        let holdTimer = null;
+        let holdInterval = null;
+        const stop = () => {
+          if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+          if (holdInterval) { clearInterval(holdInterval); holdInterval = null; }
+        };
+        wrap.querySelectorAll(".step").forEach((btn) => {
+          const dir = Number(btn.getAttribute("data-dir"));
+          btn.addEventListener("pointerdown", (ev) => {
+            ev.preventDefault();
+            btn.setPointerCapture(ev.pointerId);
+            bump(name, step, dir);
+            stop();
+            holdTimer = setTimeout(() => {
+              holdInterval = setInterval(() => bump(name, step, dir), 80);
+            }, 380);
+          });
+          btn.addEventListener("pointerup", stop);
+          btn.addEventListener("pointercancel", stop);
+          btn.addEventListener("pointerleave", stop);
+        });
+      });
+
+      document.getElementById("btn-ejemplo").addEventListener("click", () => {
+        Object.assign(state, EXAMPLE);
+        renderInputs();
+        persist();
+        render();
+      });
+
+      document.getElementById("btn-limpiar").addEventListener("click", () => {
+        state.actualUnits = 0;
+        state.downtimeMin = 0;
+        state.standardPerHour = 0;
+        state.rework = 0;
+        state.scrap = 0;
+        state.extraLost = 0;
+        renderInputs();
+        persist();
+        render();
+      });
+
+      load();
+      renderInputs();
+      render();
+
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("./sw.js").catch(function () {});
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
