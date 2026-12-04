@@ -1,6 +1,6 @@
 /* Calculadora OEE — network-first con caché para usarla en piso sin señal.
    Rutas relativas al script para que el alcance funcione en GitHub Pages. */
-const CACHE = "oee-cache-v2";
+const CACHE = "oee-cache-v3";
 const ASSETS = [
   "./",
   "./index.html",

@@ -474,13 +474,13 @@
       <section class="results" aria-live="polite">
         <article class="kpi d">
           <div class="name">Disponibilidad</div>
-          <div class="pct" id="out-a">63.8%</div>
-          <div class="sub" id="sub-a">459 min · 7.65 h</div>
+          <div class="pct" id="out-a">60.5%</div>
+          <div class="sub" id="sub-a">399 min · 6.65 h</div>
         </article>
         <article class="kpi e">
           <div class="name">Eficiencia</div>
-          <div class="pct" id="out-e">100.0%</div>
-          <div class="sub" id="sub-e">Meta: 1,301 pzas</div>
+          <div class="pct" id="out-e">115.0%</div>
+          <div class="sub" id="sub-e">Meta: 1,131 pzas</div>
         </article>
         <article class="kpi c">
           <div class="name">Calidad</div>
@@ -489,7 +489,7 @@
         </article>
         <article class="kpi o">
           <div class="name">OEE</div>
-          <div class="pct" id="out-o">63.8%</div>
+          <div class="pct" id="out-o">69.5%</div>
           <div class="sub" id="sub-o">D × E × C</div>
         </article>
       </section>
@@ -497,13 +497,13 @@
       <details class="break">
         <summary>Ver desglose</summary>
         <div class="rows">
-          <div class="row"><span>Turno</span><strong id="row-shift">12 h (720 min)</strong></div>
+          <div class="row"><span>Tiempo programado</span><strong id="row-shift">660 min (720 − 60 comida)</strong></div>
           <div class="row">
             <span>Tiempo muerto neto<strong class="note" id="row-lunch">(ingresado − 60 min comida)</strong></span>
             <strong id="row-net">261 min</strong>
           </div>
-          <div class="row"><span>Tiempo corriendo</span><strong id="row-run">459 min (7.65 h)</strong></div>
-          <div class="row" id="row-meta-wrap"><span>Meta en tiempo corriendo</span><strong id="row-meta">1,301 pzas</strong></div>
+          <div class="row"><span>Tiempo corriendo</span><strong id="row-run">399 min (6.65 h)</strong></div>
+          <div class="row" id="row-meta-wrap"><span>Meta en tiempo corriendo</span><strong id="row-meta">1,131 pzas</strong></div>
           <div id="orders-breakdown" hidden></div>
           <div class="row" id="row-ideal-wrap" hidden><span>Horas ideales</span><strong id="row-ideal"></strong></div>
           <div class="row"><span>Piezas buenas</span><strong id="row-good">1,300</strong></div>
@@ -515,6 +515,7 @@
     (function () {
       const SHIFT_MIN = 720;
       const LUNCH_MIN = 60;
+      const PLANNED_MIN = SHIFT_MIN - LUNCH_MIN;
       const STORAGE_KEY = "calculadora-oee-v1";
       const MAX_ORDERS = 12;
 
@@ -583,8 +584,8 @@
 
       function roundPct(ratio, decimals) {
         const factor = 10 ** decimals;
-        // Number.EPSILON is too small here: 459/720 * 100 is 63.74999999999999 in IEEE,
-        // so we add 1e-8 to recover the intended half-up (63.8%).
+        // Number.EPSILON is too small for some ratios in IEEE float;
+        // 1e-8 recovers intended half-up rounding.
         return Math.round((ratio * 100 + 1e-8) * factor) / factor;
       }
 
@@ -601,10 +602,9 @@
         const idealHours = totalIdealHours();
 
         const netDowntimeMin = Math.max(0, downtimeMin - LUNCH_MIN);
-        const effectiveDowntime = Math.min(netDowntimeMin, SHIFT_MIN);
-        const runTimeMin = Math.max(0, SHIFT_MIN - effectiveDowntime);
+        const runTimeMin = Math.max(0, PLANNED_MIN - netDowntimeMin);
         const runTimeHours = runTimeMin / 60;
-        const availability = runTimeMin / SHIFT_MIN;
+        const availability = PLANNED_MIN > 0 ? runTimeMin / PLANNED_MIN : 0;
         const standard0 = clamp0(state.orders[0] && state.orders[0].standard);
         const expectedUnits = standard0 * runTimeHours;
         const efficiency = runTimeHours > 0 ? idealHours / runTimeHours : 0;
@@ -727,7 +727,7 @@
         document.getElementById("out-o").textContent = formatPct(m.oee, 1);
         document.getElementById("sub-o").textContent = "D × E × C";
 
-        document.getElementById("row-shift").textContent = "12 h (720 min)";
+        document.getElementById("row-shift").textContent = "660 min (720 − 60 comida)";
         document.getElementById("row-net").textContent = m.netDowntimeMin + " min";
         document.getElementById("row-lunch").textContent =
           "(" + m.downtimeMin + " − 60 min comida)";
